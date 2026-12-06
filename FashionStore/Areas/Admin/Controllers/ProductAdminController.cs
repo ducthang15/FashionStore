@@ -124,83 +124,175 @@ namespace FashionStore.Areas.Admin.Controllers
         {
             return await _storageService.UploadFileAsync(file, "images/products");
         }
+        [HttpGet]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
 
-            var product = await _context.Products.FindAsync(id);
+            var product = await _context.Products
+                .Include(p => p.ProductImages)
+                .FirstOrDefaultAsync(p => p.ProductId == id);
+
             if (product == null) return NotFound();
 
-            ViewBag.CategoryId = new SelectList(_context.Categories, "CategoryId", "CategoryName", product.CategoryId);
+            ViewBag.CategoryId = new SelectList(
+                _context.Categories,
+                "CategoryId",
+                "CategoryName",
+                product.CategoryId
+            );
+
             return View(product);
         }
+
         [HttpPost]
-        public async Task<IActionResult> Edit(int id, Product product, List<IFormFile>? files, int mainImageIndex)
+        public async Task<IActionResult> Edit(
+            int id,
+            Product product,
+            List<IFormFile>? files,
+            int mainImageIndex)
         {
-            if (id != product.ProductId) return NotFound();
+            if (id != product.ProductId)
+                return NotFound();
 
             ModelState.Remove("Category");
             ModelState.Remove("OrderDetails");
             ModelState.Remove("ProductImages");
-            if (files != null)
-            {
-                if (files.Count > 5)
-                {
-                    ModelState.AddModelError("", "Chỉ được upload tối đa 5 ảnh");
-                }
 
-                foreach (var file in files)
+            var newFiles = files?
+                .Where(f => f != null && f.Length > 0)
+                .ToList() ?? new List<IFormFile>();
+
+            // Kiểm tra số lượng ảnh
+            if (newFiles.Count > 5)
+                ModelState.AddModelError("", "Chỉ được upload tối đa 5 ảnh.");
+
+            // Kiểm tra dung lượng
+            foreach (var file in newFiles)
+            {
+                if (file.Length > 3 * 1024 * 1024)
                 {
-                    if (file.Length > 3 * 1024 * 1024)
-                    {
-                        ModelState.AddModelError("", "Mỗi ảnh tối đa 3MB");
-                        break;
-                    }
+                    ModelState.AddModelError("", "Mỗi ảnh tối đa 3MB.");
+                    break;
                 }
             }
-            if (ModelState.IsValid)
+
+            // Kiểm tra ảnh đại diện
+            if (newFiles.Count > 0 &&
+                (mainImageIndex < 0 || mainImageIndex >= newFiles.Count))
             {
-                var existingProduct = await _context.Products
-                    .Include(p => p.ProductImages)
-                    .FirstOrDefaultAsync(p => p.ProductId == id);
+                ModelState.AddModelError("", "Vui lòng chọn ảnh đại diện hợp lệ.");
+            }
 
-                if (existingProduct == null) return NotFound();
+            if (!ModelState.IsValid)
+            {
+                ViewBag.CategoryId = new SelectList(
+                    _context.Categories,
+                    "CategoryId",
+                    "CategoryName",
+                    product.CategoryId);
 
-                existingProduct.ProductName = product.ProductName;
-                existingProduct.Price = product.Price;
-                existingProduct.StockQuantity = product.StockQuantity;
-                existingProduct.CategoryId = product.CategoryId;
-                existingProduct.Description = product.Description;
-                existingProduct.MetaDescription = product.MetaDescription;
-                existingProduct.Slug = SlugHelper.GenerateSlug(product.ProductName);
+                return View(product);
+            }
 
-                if (files != null && files.Count > 0)
+            var existingProduct = await _context.Products
+                .Include(p => p.ProductImages)
+                .FirstOrDefaultAsync(p => p.ProductId == id);
+
+            if (existingProduct == null)
+                return NotFound();
+
+            // Cập nhật thông tin sản phẩm
+            existingProduct.ProductName = product.ProductName;
+            existingProduct.Price = product.Price;
+            existingProduct.StockQuantity = product.StockQuantity;
+            existingProduct.CategoryId = product.CategoryId;
+            existingProduct.Description = product.Description;
+            existingProduct.MetaDescription = product.MetaDescription;
+            existingProduct.Slug = SlugHelper.GenerateSlug(product.ProductName);
+
+            // Chỉ xử lý ảnh khi có ảnh mới
+            if (newFiles.Count > 0)
+            {
+                // Lưu URL ảnh cũ, bao gồm cả ảnh đại diện
+                var oldImageUrls = existingProduct.ProductImages
+                    .Select(x => x.ImageUrl)
+                    .Append(existingProduct.ImageUrl)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var uploadedUrls = new List<string>();
+
+                try
                 {
-                    var oldImages = _context.ProductImages.Where(x => x.ProductId == id);
-                    _context.ProductImages.RemoveRange(oldImages);
+                    // Upload ảnh mới
+                    var newImageRecords = new List<ProductImage>();
 
-                    for (int i = 0; i < files.Count; i++)
+                    for (int i = 0; i < newFiles.Count; i++)
                     {
-                        var fileName = await UploadFile(files[i]);
+                        var imageUrl = await UploadFile(newFiles[i]);
 
-                        if (i == mainImageIndex)
-                        {
-                            existingProduct.ImageUrl = fileName;
-                        }
+                        if (string.IsNullOrWhiteSpace(imageUrl))
+                            throw new Exception("Upload ảnh lên Cloudinary thất bại.");
 
-                        _context.ProductImages.Add(new ProductImage
+                        uploadedUrls.Add(imageUrl);
+
+                        newImageRecords.Add(new ProductImage
                         {
                             ProductId = id,
-                            ImageUrl = fileName
+                            ImageUrl = imageUrl
                         });
+
+                        if (i == mainImageIndex)
+                            existingProduct.ImageUrl = imageUrl;
+                    }
+
+                    // Xóa bản ghi ảnh cũ và thêm ảnh mới
+                    _context.ProductImages.RemoveRange(
+                        existingProduct.ProductImages.ToList());
+
+                    await _context.ProductImages.AddRangeAsync(newImageRecords);
+
+                    // Lưu database trước khi xóa file Cloudinary
+                    await _context.SaveChangesAsync();
+                }
+                catch
+                {
+                    // Nếu upload hoặc lưu database thất bại,
+                    // xóa ảnh mới đã upload để tránh file rác
+                    foreach (var url in uploadedUrls)
+                    {
+                        await _storageService.DeleteFileAsync(url);
+                    }
+
+                    throw;
+                }
+
+                // Xóa ảnh cũ trên Cloudinary nếu không còn được sử dụng
+                foreach (var oldUrl in oldImageUrls)
+                {
+                    var usedByProduct = await _context.Products
+                        .AnyAsync(p => p.ImageUrl == oldUrl);
+
+                    var usedByImage = await _context.ProductImages
+                        .AnyAsync(p => p.ImageUrl == oldUrl);
+
+                    if (!usedByProduct && !usedByImage)
+                    {
+                        await _storageService.DeleteFileAsync(oldUrl);
                     }
                 }
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
             }
-            ViewBag.CategoryId = new SelectList(_context.Categories, "CategoryId", "CategoryName", product.CategoryId);
-            return View(product);
+            else
+            {
+                // Không chọn ảnh mới: giữ nguyên ảnh cũ
+                await _context.SaveChangesAsync();
+            }
+
+            return RedirectToAction(nameof(Index));
         }
+
         [HttpPost]
         public async Task<IActionResult> Delete(int id)
         {

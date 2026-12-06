@@ -1,0 +1,134 @@
+﻿@model List<FashionStore.Services.CloudinaryAsset>
+
+@{
+    ViewData["Title"] = "Cloudinary Image Scanner";
+
+    var used = Model.Count(x => x.IsReferenced);
+    var review = Model.Count(x => x.NeedsReview);
+}
+
+<div class="container-fluid py-4">
+    <h3 class="mb-3">Cloudinary Image Scanner</h3>
+    <p class="text-muted">
+        Kiểm tra ảnh Cloudinary đang được sử dụng trong database.
+    </p>
+    <form asp-area="Admin" asp-controller="CloudinaryScanner" asp-action="Scan" method="post" class="mb-4">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-primary">
+            <i class="fa fa-search"></i>
+            Quét toàn bộ ảnh
+        </button>
+    </form>
+    @if (ViewBag.Error != null)
+    {
+        <div class="alert alert-danger">
+            @ViewBag.Error
+        </div>
+    }
+    @if (Model.Any())
+    {
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6>Tổng số ảnh</h6>
+                    <h3>@Model.Count</h3>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6>Đang được sử dụng</h6>
+                    <h3 class="text-success">@used</h3>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card p-3">
+                    <h6>Chưa tìm thấy tham chiếu</h6>
+                    <h3 class="text-warning">@review</h3>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-warning">
+            Ảnh ở mục "Cần kiểm tra" chưa chắc là ảnh thừa.
+            Hãy kiểm tra thủ công trước khi xóa trên Cloudinary.
+        </div>
+        <div class="btn-group mb-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="filterRows('all')">Tất cả</button>
+            <button type="button" class="btn btn-outline-success btn-sm" onclick="filterRows('web')">Đang hiển thị trên web</button>
+            <button type="button" class="btn btn-outline-info btn-sm" onclick="filterRows('db')">Có trong DB, không thấy trên web</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" onclick="filterRows('none')">Không tìm thấy ở đâu</button>
+        </div>
+
+        <script>
+            function filterRows(status) {
+                document.querySelectorAll('tbody tr').forEach(tr => {
+                    tr.style.display = (status === 'all' || tr.dataset.status === status) ? '' : 'none';
+                });
+            }
+        </script>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Ảnh</th>
+                        <th>Public ID</th>
+                        <th>Định dạng</th>
+                        <th>Dung lượng</th>
+                        <th>Ngày tải lên</th>
+                        <th>Trạng thái</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var status = item.FoundOnWeb ? "web" : (item.UsedIn.Any() ? "db" : "none");
+
+                        <tr data-status="@status">
+                            <td>
+                                <a href="@item.Url" target="_blank" rel="noopener">
+                                    <img src="@item.Url"
+                                         alt="Cloudinary image"
+                                         style="width:80px;height:80px;object-fit:cover" />
+                                </a>
+                            </td>
+
+                            <td><small>@item.PublicId</small></td>
+
+                            <td>@item.Format</td>
+
+                            <td>@((item.Bytes / 1024d / 1024d).ToString("0.00")) MB</td>
+
+                            <td>
+                                @(item.CreatedAt == DateTime.MinValue
+                                                        ? "Không rõ"
+                                                        : item.CreatedAt.ToString("dd/MM/yyyy"))
+                    </td>
+
+                            <td>
+                        @if (item.FoundOnWeb)
+                                {
+                                    <span class="badge bg-success">Đang hiển thị trên web</span>
+                                }
+                                else if (item.UsedIn.Any())
+                                {
+                                    <span class="badge bg-info text-dark">Có trong DB, không thấy trên web</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">Không tìm thấy ở đâu</span>
+                                }
+                            </td>
+
+                            <td>
+                                <small>@string.Join(", ", item.UsedIn)</small>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

@@ -19,23 +19,50 @@
             </span>
         </nav>
         <div class="row">
-            <div class="col-lg-7 d-flex">
-                <div class="d-flex flex-column gap-2 me-5">
-                    @foreach (var img in Model.ProductImages)
-                    {
-                        <img src="@img.ImageUrl" onclick="changeMainImage(this)" width="70" alt="@Model.ProductName - detail images">
-                    }
-                </div>
-                <div class="flex-grow-1 justify-content-center">
-                    <img id="mainImage" src="@Model.ImageUrl" class="img-fluid rounded border w-75" alt="@Model.ProductName">
+            <div class="col-lg-7">
+                @{
+                    var images = Model.ProductImages.ToList();
+                }
+
+                <div class="row g-3">
+                    <div class="col-12 col-lg-10 order-1 order-lg-2">
+                        <div class="tab-content product-gallery-main">
+                            @for (int i = 0; i < images.Count; i++)
+                            {
+                                <div class="tab-pane fade @(i == 0 ? "show active" : "")" id="img-@i">
+                                    <div class="ratio rounded border overflow-hidden" style="--bs-aspect-ratio: 125%;">
+                                        <img src="@images[i].ImageUrl" class="object-fit-cover" alt="@Model.ProductName">
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12 col-lg-2 order-2 order-lg-1">
+                        <div class="nav row row-cols-4 row-cols-lg-1 g-2 product-gallery-thumbs">
+                            @for (int i = 0; i < images.Count; i++)
+                            {
+                                <div class="col">
+                                    <button type="button" class="p-0 border-0 bg-transparent w-100 @(i == 0 ? "active" : "")"
+                                            data-bs-toggle="tab" data-bs-target="#img-@i">
+                                        <img src="@images[i].ImageUrl" class="img-fluid rounded border" alt="@Model.ProductName - detail images">
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </div>
                 </div>
             </div>
             <div class="col-lg-5 product-info d-flex flex-column">
                 <div class="detail-product-catalog">
                     <h1 class="fs-5 mt-3">@Model.ProductName</h1>
-                    <span class="text-white">
+@*                     <span class="text-white">
                         <span class="fs-6">Product catalog: @Model.Category?.CategoryName</span>
-                    </span><br>
+                    </span><br> *@
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-4">
+                    <span class="text-secondary small">
+                        @Html.Raw(Model.Description)
+                    </span>
                 </div>
                 <div class="infomation-contact">
                     <div class="text-dark">
@@ -107,12 +134,7 @@
                 </div>
             </div>
         </div>
-        <div class="d-flex justify-content-between align-items-center mt-5">
-            <span class="text-secondary small">
-                @Html.Raw(Model.Description)
-            </span>
-        </div>
-        <div class="mt-auto small">
+        <div class="mt-3 small text-center">
             Please contact the following phone number for more details:
             <a href="tel:0989473579" class="text-danger">098 947 3579</a> or  <a href="tel:02466868107" class="text-danger">02466868107</a>
             <span>(Open 9:00 am - 9:00 pm)</span>

@@ -9,6 +9,7 @@ using FashionStore.Repository;
 using FashionStore.Utilities;
 using FashionStore.Services;
 
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<fashionDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -30,6 +31,9 @@ builder.Services.Configure<FormOptions>(options =>
 {
     options.MultipartBodyLengthLimit = 52428800; 
 });
+builder.Services.AddScoped<IStorageService, CloudinaryStorageService>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<CloudinaryScanService>();
 builder.Services.AddControllersWithViews(options =>
 {
     options.Conventions.Add(
