@@ -268,8 +268,160 @@ $(function () {
         if ($activeLink.length) {
             moveIndicator($activeLink, true);
         }
+    });
+});
+
+$(function () {
+    const $searchInputs = $(".live-search-input");
+    if (!$searchInputs.length) return;
+    $searchInputs.each(function () {
+        const $input = $(this);
+        const $searchBox = $input.closest(".live-search-box");
+        const $resultsBox = $searchBox.find(".search-results-dropdown");
+
+        if (!$resultsBox.length) return;
+
+        let debounceTimer;
+        let abortController;
+
+        // Hiển thị dropdown
+        function showDropdown() {
+            $resultsBox.show();
+        }
+
+        // Ẩn dropdown
+        function hideDropdown() {
+            $resultsBox.hide();
+        }
+        function clearDropdown() {
+            $resultsBox.empty();
+            hideDropdown();
+        }
+        // Hiển thị thông báo
+        function showMessage(message) {
+            $resultsBox.empty();
+
+            $("<div>")
+                .addClass("search-item")
+                .text(message)
+                .appendTo($resultsBox);
+
+            showDropdown();
+        }
+
+        // Render kết quả tìm kiếm
+        function renderResults(data) {
+
+            $resultsBox.empty();
+
+            if (!Array.isArray(data) || data.length === 0) {
+                showMessage("No results found.");
+                return;
+            }
+
+            $.each(data, function (i, item) {
+
+                const $link = $("<a>")
+                    .attr("href", item.url || "#")
+                    .addClass("search-item");
+
+                // Ảnh
+                const $img = $("<img>")
+                    .attr("src", item.image || "/images/no-image.png")
+                    .attr("alt", item.title || "Product")
+                    .attr("loading", "lazy");
+
+                // Nội dung
+                const $info = $("<div>").addClass("search-item-info");
+
+                const $title = $("<span>")
+                    .addClass("search-item-title")
+                    .text(item.title || "");
+
+                const $meta = $("<span>").addClass("search-item-meta");
+
+                // Chỉ hiển thị loại, không hiển thị giá
+                $meta.text(item.type || "");
+
+                $info.append($title, $meta);
+                $link.append($img, $info);
+
+                $resultsBox.append($link);
+            });
+
+            showDropdown();
+        }
+
+        // Nhập từ khóa
+        $input.on("input", function () {
+
+            const keyword = $input.val().trim();
+
+            clearTimeout(debounceTimer);
+            if (abortController) {
+                abortController.abort();
+            }
+
+            if (keyword.length < 2) {
+                clearDropdown();
+                return;
+            }
+            debounceTimer = setTimeout(function () {
+                abortController = new AbortController();
+                showMessage("Searching...");
+
+                $.ajax({
+                    url: "/Search/LiveSearch",
+                    method: "GET",
+                    data: { keyword: keyword },
+                    dataType: "json",
+                    headers: {
+                        "Accept": "application/json"
+                    },
+                    signal: abortController.signal
+                })
+                    .done(function (data) {
+                        if ($input.val().trim() !== keyword) return;
+                        renderResults(data);
+                    })
+                    .fail(function (jqXHR, textStatus) {
+                        if (textStatus === "abort") return;
+                        console.error("Live Search Error:", textStatus);
+                        showMessage("Search failed. Please try again.");
+                    });
+
+            }, 300);
+
+        });
+
+        $input.on("keydown", function (e) {
+            if (e.key === "Escape") {
+                hideDropdown();
+            }
+        });
+        $input.on("focus", function () {
+
+            if ($input.val().trim().length >= 2 &&
+                $resultsBox.children().length > 0) {
+                showDropdown();
+            }
+
+        });
 
     });
 
+    $(document).on("click", function (e) {
+
+        $(".live-search-box").each(function () {
+
+            const $box = $(this);
+
+            if (!$box.is(e.target) && $box.has(e.target).length === 0) {
+                $box.find(".search-results-dropdown").hide();
+            }
+
+        });
+
+    });
 
 });

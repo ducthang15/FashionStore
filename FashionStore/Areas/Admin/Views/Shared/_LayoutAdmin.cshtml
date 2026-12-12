@@ -45,6 +45,9 @@
                 <a asp-area="Admin" asp-controller="CustomerReview" asp-action="index" class="list-group-item ...">
                     <i class="fa-solid fa-plus"></i>  Add review
                 </a>
+                <a asp-area="Admin" asp-controller="CloudinaryScanner" asp-action="Index" class="list-group-item">
+                    <i class="fa-solid fa-earth-americas"></i> Cấu hình store
+                </a>
                 <div class="text-secondary small fw-bold px-4 mb-2 mt-4">Setting</div>
                 <a asp-area="Admin" asp-controller="Redirects" asp-action="Index" class="list-group-item list-group-item-action @(ViewContext.RouteData.Values["Controller"]?.ToString() == "Redirects" ? "active" : "")">
                     <i class="fa-solid fa-gears"></i>  Cấu hình Redirect

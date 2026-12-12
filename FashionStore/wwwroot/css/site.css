@@ -1543,6 +1543,51 @@ img.zalo {
     }
 }
 
+.faqs-card-detail .accordion-item {
+    background-color: transparent;
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+.faqs-card-detail .accordion-button {
+    background-color: transparent;
+    color: #fff;
+}
+
+.faqs-card-detail .accordion-button {
+    background-color: transparent;
+    color: #fff;
+    font-family: "Courier New", sans-serif;
+    font-size: 14px; 
+}
+.find-us-on{
+    font-family:"Courier New",sans-serif;
+}
+.faqs-card-detail .accordion-body {
+    background-color: transparent;
+    color: #e0e0e0;
+    font-family: "Courier New", sans-serif;
+    font-size: 14px;
+}
+
+.faqs-card-detail .accordion-button:not(.collapsed) {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    box-shadow: none;
+}
+
+.faqs-card-detail .accordion-button::after {
+    filter: invert(1);
+}
+
+.faqs-card-detail .accordion-body {
+    background-color: transparent;
+    color: #e0e0e0;
+}
+
+.faqs-card-detail .accordion-button:focus {
+    box-shadow: none;
+    border-color: transparent;
+}
 
 .banner-wrapper {
     position: relative;
@@ -1783,6 +1828,7 @@ img.zalo {
 .product-gallery-thumbs button.active img {
     transform: scale(1.04);
 }
+
 .product-info small {
     color: #aaa;
 }

@@ -1,6 +1,8 @@
-﻿using FashionStore.Repository;
+﻿
+using FashionStore.Repository;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+
 public class SearchController : Controller
 {
     private readonly fashionDbContext _context;
@@ -9,120 +11,113 @@ public class SearchController : Controller
     {
         _context = context;
     }
-    // Alias tiếng Anh -> category tiếng Việt
+
     private readonly Dictionary<string, string> categoryAlias = new()
     {
         { "shoe", "giày" },
         { "shoes", "giày" },
-
         { "shirt", "sơ mi" },
-
         { "vest", "suit" },
-
+        { "vests", "suit" },
         { "pant", "quần" },
         { "pants", "quần" },
         { "trouser", "quần" },
-
+        { "trousers", "quần" },
         { "tuxedo", "vest cưới" },
-        { "vests", "suit" },
-        { "cufflinks", "Khuy măng sét" },
+        { "cufflink", "khuy măng sét" },
+        { "cufflinks", "khuy măng sét" },
         { "coat", "măng tô" },
         { "fabric", "vải" },
+        { "fabrics", "vải" },
         { "blazer", "áo khoác ngoài" }
     };
+
     [HttpGet]
     public async Task<IActionResult> LiveSearch(string keyword)
     {
-        if (string.IsNullOrWhiteSpace(keyword) || keyword.Length < 2)
+        if (string.IsNullOrWhiteSpace(keyword) || keyword.Trim().Length < 2)
         {
             return Json(new List<object>());
         }
 
-        string lowerKeyword = keyword.ToLower().Trim();
+        string lowerKeyword = keyword.Trim().ToLower();
 
-        // Nếu user search tiếng Anh
-        // thì đổi sang category tiếng Việt
-        foreach (var item in categoryAlias)
+        // Chuyển từ khóa tiếng Anh sang danh mục tiếng Việt
+        var alias = categoryAlias
+            .FirstOrDefault(x => x.Key == lowerKeyword);
+
+        if (!string.IsNullOrEmpty(alias.Key))
         {
-            // user gõ gần đúng
-            if (item.Key.StartsWith(lowerKeyword))
-            {
-                lowerKeyword = item.Value;
-                break;
-            }
+            lowerKeyword = alias.Value;
         }
 
-        var products = await _context.Products
-
-            // load Category
-            .Include(p => p.Category)
-
+        // Tìm sản phẩm
+        var productData = await _context.Products
             .Where(p =>
-
-                // Search tên sản phẩm
                 (p.ProductName != null &&
                  p.ProductName.ToLower().Contains(lowerKeyword))
 
                 ||
 
-                // Search mô tả
                 (p.Description != null &&
                  p.Description.ToLower().Contains(lowerKeyword))
 
                 ||
 
-                // Search category
                 (p.Category != null &&
+                 p.Category.CategoryName != null &&
                  p.Category.CategoryName.ToLower().Contains(lowerKeyword))
-
             )
-
             .Take(10)
-
             .Select(p => new
             {
                 title = p.ProductName,
-
-                url = $"/product/{p.Slug}",
-
+                url = "/product/" + p.Slug,
                 image = p.ImageUrl,
-
-                type = "Product",
-
-                price = p.Price > 0
-                    ? p.Price.ToString("N0") + " ₫"
-                    : "Contact"
+                price = p.Price
             })
-
             .ToListAsync();
 
-        var blogs = await _context.News
+        // Định dạng giá sau khi truy vấn SQL hoàn tất
+        var products = productData.Select(p => new
+        {
+            title = p.title,
+            url = p.url,
+            image = p.image,
+            type = "Product",
+            price = p.price > 0
+                ? p.price.ToString("N0") + " ₫"
+                : "Contact"
+        }).ToList();
 
+        // Tìm bài viết
+        var blogData = await _context.News
             .Where(b =>
                 b.Title != null &&
                 b.Title.ToLower().Contains(lowerKeyword)
             )
-
             .Take(4)
-
             .Select(b => new
             {
                 title = b.Title,
-
-                url = $"/blog/details/{b.Slug}",
-
-                image = b.ImageUrl,
-
-                type = "Article",
-
-                price = ""
+                url = "/blog/details/" + b.Slug,
+                image = b.ImageUrl
             })
-
             .ToListAsync();
 
+        var blogs = blogData.Select(b => new
+        {
+            title = b.title,
+            url = b.url,
+            image = b.image,
+            type = "Article",
+            price = ""
+        }).ToList();
+
+        // Gộp kết quả
         var results = products
             .Cast<object>()
-            .Concat(blogs)
+            .Concat(blogs.Cast<object>())
             .ToList();
 
         return Json(results);

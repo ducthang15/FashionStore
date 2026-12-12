@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using FashionStore.Repository.Models;
 using FashionStore.Repository;
+using Microsoft.Extensions.Logging;
 using Microsoft.AspNetCore.Mvc;
 using MailKit.Net.Smtp;
 using PhoneNumbers;
@@ -13,11 +14,13 @@ namespace FashionStore.Controllers
     {
         private readonly fashionDbContext _context;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<AppointmentController> _logger;
 
-        public AppointmentController(fashionDbContext context, IConfiguration configuration)
+        public AppointmentController(fashionDbContext context, IConfiguration configuration, ILogger<AppointmentController> logger)
         {
             _context = context;
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<IActionResult> Index()
@@ -153,7 +156,7 @@ namespace FashionStore.Controllers
             }
             catch (Exception ex)
             {
-                Console.WriteLine(ex.Message);
+                _logger.LogError(ex, "GMAIL SMTP ERROR");
             }
         }
 
